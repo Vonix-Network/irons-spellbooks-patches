@@ -1,0 +1,19 @@
+# Gradle and generated files
+.gradle/
+build/
+run/
+
+# Local pinned dependency jars are not redistributed
+libs/*.jar
+!libs/.gitkeep
+
+# IDE files
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+
+# Local evidence
+.workflow/
+release/

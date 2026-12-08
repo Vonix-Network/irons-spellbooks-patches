@@ -1,0 +1,116 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'org.spongepowered.mixin' version '0.7.+'
+}
+
+def targetHostVersion = (findProperty('iss_target_version') ?: irons_spellbooks_version).toString()
+def targetIronsJar = file("libs/irons_spellbooks-${targetHostVersion}.jar")
+def targetHostMinor = targetHostVersion.substring(targetHostVersion.lastIndexOf('-') + 1)
+def hostPins = [
+        'irons_spellbooks-1.20.1-3.15.6.jar': 'a2b9232a49eb9ae116f926d3b99fce40305260891bd58a3d5f43d1170e67f4f2',
+        'irons_spellbooks-1.20.1-3.16.3.jar': '2ddb2c630c608776e7c3e53baf2b29e71e8d2fc5bd8783c85fb545916b7e9c48',
+        'irons_spellbooks-1.20.1-3.16.4.jar': 'fcb035bb4041d4d9b0288da31ee770535c51aa6fa1f79476428e50a116dba20c',
+]
+
+version = mod_version
+group = mod_group_id
+
+base { archivesName = "${mod_id}-${minecraft_version}-${targetHostMinor}-vonix-issp-v1" }
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    copyIdeResources = true
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            property 'mixin.env.remapRefMap', 'false'
+            mods { "${mod_id}" { source sourceSets.main } }
+        }
+        server {
+            property 'forge.enabledGameTestNamespaces', mod_id
+            args '--nogui'
+        }
+    }
+}
+
+repositories { flatDir { dirs 'libs' } }
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    compileOnly fg.deobf("local:irons_spellbooks:${targetHostVersion}")
+    compileOnly 'org.spongepowered:mixin:0.8.5'
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+}
+
+tasks.register('verifyHostPins') {
+    inputs.files(hostPins.keySet().collect { file("libs/${it}") })
+    doLast {
+        hostPins.each { name, expected ->
+            def jar = file("libs/${name}")
+            if (!jar.isFile()) {
+                throw new GradleException("Missing pinned host jar: ${jar}")
+            }
+            def digest = java.security.MessageDigest.getInstance('SHA-256')
+            jar.withInputStream { input ->
+                byte[] buffer = new byte[65536]
+                int read
+                while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read)
+            }
+            def actual = digest.digest().collect { String.format('%02x', it) }.join()
+            if (actual != expected) {
+                throw new GradleException("Host checksum mismatch for ${jar.name}: expected ${expected}, got ${actual}")
+            }
+            logger.lifecycle("Pinned host OK: ${jar.name} (${jar.length()} bytes, SHA-256 ${actual})")
+        }
+    }
+}
+
+tasks.named('compileJava').configure { dependsOn tasks.named('verifyHostPins') }
+
+tasks.named('processResources', ProcessResources).configure {
+    def replaceProperties = [
+            minecraft_version: minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            forge_version: forge_version,
+            forge_version_range: forge_version_range,
+            loader_version_range: loader_version_range,
+            mod_id: mod_id,
+            mod_name: mod_name,
+            mod_license: mod_license,
+            mod_version: mod_version,
+            mod_authors: mod_authors,
+            mod_description: mod_description,
+            irons_spellbooks_version: targetHostVersion,
+            iss_target_version: targetHostVersion,
+            iss_target_minor: targetHostMinor,
+            iss_target_range: "[${targetHostVersion},${targetHostVersion}]",
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml', 'vonix_iss_patches.properties']) { expand replaceProperties + [project: project] }
+}
+
+tasks.named('jar', Jar).configure {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    manifest {
+        attributes(
+                'Specification-Title': mod_id,
+                'Specification-Vendor': mod_authors,
+                'Specification-Version': '1',
+                'Implementation-Title': project.name,
+                'Implementation-Version': project.jar.archiveVersion,
+                'Implementation-Vendor': mod_authors,
+                'MixinConfigs': 'mixins.vonix_iss_patches.json'
+        )
+    }
+    finalizedBy 'reobfJar'
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+mixin { config 'mixins.vonix_iss_patches.json' }
