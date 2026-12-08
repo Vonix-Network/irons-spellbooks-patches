@@ -10,7 +10,9 @@ import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
-import net.minecraftforge.fml.ModList;
+import net.minecraftforge.forgespi.language.IModInfo;
+import net.minecraftforge.fml.loading.FMLLoader;
+import net.minecraftforge.fml.loading.LoadingModList;
 
 /** Applies each patch only to an upstream build whose bytecode was inspected. */
 public final class VonixIssPatchesMixinPlugin implements IMixinConfigPlugin {
@@ -24,9 +26,24 @@ public final class VonixIssPatchesMixinPlugin implements IMixinConfigPlugin {
     @Override
     public void onLoad(final String mixinPackage) {
         targetVersion = readTargetVersion();
-        hostVersion = ModList.get().getModContainerById(HOST_ID)
-                .map(container -> container.getModInfo().getVersion().toString())
-                .orElse("<absent>");
+        hostVersion = readLoadingHostVersion();
+    }
+
+    private static String readLoadingHostVersion() {
+        final LoadingModList loadingModList = FMLLoader.getLoadingModList();
+        if (loadingModList == null) {
+            return "<loading-list-absent>";
+        }
+        final var modFile = loadingModList.getModFileById(HOST_ID);
+        if (modFile == null) {
+            return "<absent>";
+        }
+        for (IModInfo modInfo : modFile.getMods()) {
+            if (HOST_ID.equals(modInfo.getModId())) {
+                return modInfo.getVersion().toString();
+            }
+        }
+        return "<absent>";
     }
 
     private static String readTargetVersion() {
