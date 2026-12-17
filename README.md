@@ -11,6 +11,18 @@ CurseForge should receive one file per upstream target version from the same pro
 
 Iron's Spells 'n Spellbooks 3.16.4 does not fix the original TeleportSpell incompatible-cast-data issue. Its TeleportSpell changes address destination collision handling; the Vonix TeleportSpell compatibility guard remains useful for that issue.
 
+## Download
+
+- **GitHub release:** https://github.com/Vonix-Network/irons-spellbooks-patches/releases/tag/v1.0.0
+- **Deployed artifact (Iron's Spells 1.20.1-3.16.3):** `vonix_iss_patches-1.20.1-3.16.3-vonix-issp-v1-1.0.0.jar`
+- **SHA-256:** `687f72eceb71ac34194077fbe12fe6246613e3972922191022a2ca7f8a7e2007`
+
+Source code, full details and checksums are on the GitHub release page.
+
+## Deployed
+
+Already running on **Linggango [True Chaos]** and **Linggango [Veteram]** (server-side only).
+
 ## Installation
 
 1. Keep the original Iron's Spells 'n Spellbooks JAR installed.
